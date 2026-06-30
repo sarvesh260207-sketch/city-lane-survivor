@@ -294,21 +294,31 @@ export class BikeGame {
 
   private spawnVehicle(zOverride?: number) {
     const lane = Math.floor(Math.random() * 3) - 1;
-    // Avoid spawning too many in same lane near each other
+    // Keep tighter packing allowed, but never block all 3 lanes within reach
+    let nearInLane = 0;
+    let lanesBlocked = new Set<number>();
     for (const v of this.vehicles) {
-      if (v.lane === lane && v.z > -45) return;
+      if (v.z > -35) lanesBlocked.add(v.lane);
+      if (v.lane === lane && v.z > -28) nearInLane++;
     }
+    if (nearInLane > 0) return;
+    // Don't create an unavoidable wall across all 3 lanes
+    const wouldBlockAll = lanesBlocked.size === 2 && !lanesBlocked.has(lane);
+    if (wouldBlockAll && Math.random() < 0.7) return;
+
     let group = this.vehiclePool.pop();
     if (!group) group = this.makeVehicle();
     this.scene.add(group);
-    const z = zOverride ?? -120 - Math.random() * 30;
+    const z = zOverride ?? -110 - Math.random() * 25;
     group.position.set(LANE_X[lane + 1], 0, z);
     const isTruck = group.userData.isTruck;
+    // Some vehicles are slower (you overtake fast) and some nearly match your speed (long, tense passes)
+    const speed = isTruck ? 4 + Math.random() * 6 : 6 + Math.random() * 14;
     this.vehicles.push({
       group,
       lane,
       z,
-      speed: 8 + Math.random() * 10,
+      speed,
       width: isTruck ? 2.3 : 2.0,
       length: isTruck ? 7 : 4.5,
       hit: false,
@@ -365,8 +375,8 @@ export class BikeGame {
     this.elapsed += dt;
     this.state.timeLeft = Math.max(0, WIN_TIME - this.elapsed);
 
-    // Forward speed of the bike (units/s) — apparent road flow
-    const forwardSpeed = 38 + Math.min(this.elapsed * 0.6, 18); // ramps up
+    // Forward speed of the bike (units/s) — ramps up faster and higher
+    const forwardSpeed = 48 + Math.min(this.elapsed * 1.2, 32);
 
     // Move lane lines toward camera (loop)
     this.roadLines.children.forEach((line) => {
@@ -392,9 +402,11 @@ export class BikeGame {
       return true;
     });
     this.spawnTimer -= dt;
-    const spawnInterval = Math.max(0.45, 1.1 - this.elapsed * 0.025);
+    const spawnInterval = Math.max(0.22, 0.75 - this.elapsed * 0.022);
     if (this.spawnTimer <= 0) {
       this.spawnVehicle();
+      // Occasional double-spawn for sudden pressure
+      if (this.elapsed > 6 && Math.random() < 0.25) this.spawnVehicle(-130 - Math.random() * 20);
       this.spawnTimer = spawnInterval;
     }
 
@@ -420,7 +432,7 @@ export class BikeGame {
       if (inX && inZ && this.invuln <= 0) {
         v.hit = true;
         this.state.lives -= 1;
-        this.invuln = 1.2;
+        this.invuln = 0.8;
         // Visual: flash by tilting camera
         this.bikeTilt += 0.35 * (bikeX < vx ? -1 : 1);
         if (this.state.lives <= 0) {
