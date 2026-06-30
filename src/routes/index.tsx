@@ -1,29 +1,31 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
+import { CitySelect } from "@/game/CitySelect";
+import { GameScreen } from "@/game/GameScreen";
+import type { CityId } from "@/game/cities";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Your App" },
-      { name: "description", content: "Replace this with a one-sentence description of your app." },
-      { property: "og:title", content: "Your App" },
-      { property: "og:description", content: "Replace this with a one-sentence description of your app." },
+      { title: "Street Rider India — POV Bike Survival" },
+      {
+        name: "description",
+        content:
+          "First-person bike racing through Bangalore, Hyderabad, Chennai, Mumbai and Delhi. Dodge traffic for 25 seconds with 3 lives.",
+      },
+      { property: "og:title", content: "Street Rider India — POV Bike Survival" },
+      {
+        property: "og:description",
+        content:
+          "Dodge city traffic from the biker's seat across 5 Indian cities. Survive 25 seconds to win.",
+      },
     ],
   }),
   component: Index,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
 function Index() {
-  return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
-  );
+  const [city, setCity] = useState<CityId | null>(null);
+  if (city) return <GameScreen cityId={city} onExit={() => setCity(null)} />;
+  return <CitySelect onSelect={setCity} />;
 }
