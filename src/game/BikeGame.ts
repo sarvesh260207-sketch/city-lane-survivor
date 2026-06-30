@@ -432,7 +432,7 @@ export class BikeGame {
       if (inX && inZ && this.invuln <= 0) {
         v.hit = true;
         this.state.lives -= 1;
-        this.invuln = 1.2;
+        this.invuln = 0.8;
         // Visual: flash by tilting camera
         this.bikeTilt += 0.35 * (bikeX < vx ? -1 : 1);
         if (this.state.lives <= 0) {
