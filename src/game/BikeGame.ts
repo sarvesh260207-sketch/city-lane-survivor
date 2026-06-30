@@ -294,21 +294,31 @@ export class BikeGame {
 
   private spawnVehicle(zOverride?: number) {
     const lane = Math.floor(Math.random() * 3) - 1;
-    // Avoid spawning too many in same lane near each other
+    // Keep tighter packing allowed, but never block all 3 lanes within reach
+    let nearInLane = 0;
+    let lanesBlocked = new Set<number>();
     for (const v of this.vehicles) {
-      if (v.lane === lane && v.z > -45) return;
+      if (v.z > -35) lanesBlocked.add(v.lane);
+      if (v.lane === lane && v.z > -28) nearInLane++;
     }
+    if (nearInLane > 0) return;
+    // Don't create an unavoidable wall across all 3 lanes
+    const wouldBlockAll = lanesBlocked.size === 2 && !lanesBlocked.has(lane);
+    if (wouldBlockAll && Math.random() < 0.7) return;
+
     let group = this.vehiclePool.pop();
     if (!group) group = this.makeVehicle();
     this.scene.add(group);
-    const z = zOverride ?? -120 - Math.random() * 30;
+    const z = zOverride ?? -110 - Math.random() * 25;
     group.position.set(LANE_X[lane + 1], 0, z);
     const isTruck = group.userData.isTruck;
+    // Some vehicles are slower (you overtake fast) and some nearly match your speed (long, tense passes)
+    const speed = isTruck ? 4 + Math.random() * 6 : 6 + Math.random() * 14;
     this.vehicles.push({
       group,
       lane,
       z,
-      speed: 8 + Math.random() * 10,
+      speed,
       width: isTruck ? 2.3 : 2.0,
       length: isTruck ? 7 : 4.5,
       hit: false,
