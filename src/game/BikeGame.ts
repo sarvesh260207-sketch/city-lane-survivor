@@ -375,8 +375,8 @@ export class BikeGame {
     this.elapsed += dt;
     this.state.timeLeft = Math.max(0, WIN_TIME - this.elapsed);
 
-    // Forward speed of the bike (units/s) — apparent road flow
-    const forwardSpeed = 38 + Math.min(this.elapsed * 0.6, 18); // ramps up
+    // Forward speed of the bike (units/s) — ramps up faster and higher
+    const forwardSpeed = 48 + Math.min(this.elapsed * 1.2, 32);
 
     // Move lane lines toward camera (loop)
     this.roadLines.children.forEach((line) => {
@@ -402,9 +402,11 @@ export class BikeGame {
       return true;
     });
     this.spawnTimer -= dt;
-    const spawnInterval = Math.max(0.45, 1.1 - this.elapsed * 0.025);
+    const spawnInterval = Math.max(0.22, 0.75 - this.elapsed * 0.022);
     if (this.spawnTimer <= 0) {
       this.spawnVehicle();
+      // Occasional double-spawn for sudden pressure
+      if (this.elapsed > 6 && Math.random() < 0.25) this.spawnVehicle(-130 - Math.random() * 20);
       this.spawnTimer = spawnInterval;
     }
 
