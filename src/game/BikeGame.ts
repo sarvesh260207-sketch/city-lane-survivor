@@ -9,6 +9,7 @@ export interface GameState {
   status: GameStatus;
   speed: number;
   lane: number;
+  hitPulse: number; // increments on each hit — UI watches this for damage flash
 }
 
 interface Vehicle {
@@ -24,7 +25,7 @@ interface Vehicle {
 
 const LANE_X = [-2.6, 0, 2.6];
 const ROAD_LENGTH = 400;
-const WIN_TIME = 25;
+const WIN_TIME = 30;
 
 export class BikeGame {
   private renderer: THREE.WebGLRenderer;
@@ -49,7 +50,7 @@ export class BikeGame {
   private invuln = 0;
 
   private state: GameState = {
-    lives: 3, timeLeft: WIN_TIME, status: "playing", speed: 0, lane: 0,
+    lives: 3, timeLeft: WIN_TIME, status: "playing", speed: 0, lane: 0, hitPulse: 0,
   };
 
   private onUpdate: (s: GameState) => void;
@@ -60,7 +61,7 @@ export class BikeGame {
     this.onUpdate = onUpdate;
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     this.renderer.setSize(container.clientWidth, container.clientHeight);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -83,7 +84,7 @@ export class BikeGame {
     const sun = new THREE.DirectionalLight(0xfff1cc, 2.2);
     sun.position.set(-30, 55, -40);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.camera.left = -40; sun.shadow.camera.right = 40;
     sun.shadow.camera.top = 40; sun.shadow.camera.bottom = -40;
     sun.shadow.bias = -0.0005;
@@ -266,7 +267,7 @@ export class BikeGame {
     const rubber = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.9 });
     const accent = new THREE.MeshStandardMaterial({ color: new THREE.Color(city.accent).getHex(), metalness: 0.6, roughness: 0.3 });
     const chrome = new THREE.MeshStandardMaterial({ color: 0x999999, metalness: 1, roughness: 0.15 });
-    const glass = new THREE.MeshPhysicalMaterial({ color: 0x445566, transparent: true, opacity: 0.35, roughness: 0.05, transmission: 0.6, metalness: 0 });
+    const glass = new THREE.MeshStandardMaterial({ color: 0x445566, transparent: true, opacity: 0.35, roughness: 0.1, metalness: 0.4 });
 
     // Tank / fuel tank (green sportbike vibe)
     const tank = new THREE.Mesh(new THREE.SphereGeometry(0.55, 24, 16), accent);
@@ -495,7 +496,7 @@ export class BikeGame {
     const colors = [0xc83030, 0x2a6bbd, 0xe8b020, 0x2a8a4a, 0x282828, 0xe8e8e8, 0x8a4030, 0xd8d0c0];
     const color = colors[Math.floor(Math.random() * colors.length)];
     const bodyMat = new THREE.MeshStandardMaterial({ color, metalness: 0.55, roughness: 0.4 });
-    const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x1a2028, metalness: 0.3, roughness: 0.1, transmission: 0.3, transparent: true, opacity: 0.85 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x1a2028, metalness: 0.5, roughness: 0.15, transparent: true, opacity: 0.85 });
 
     if (k === "truck") {
       const cab = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.0, 2.6), bodyMat);
@@ -728,8 +729,9 @@ export class BikeGame {
       if (inX && inZ && this.invuln <= 0) {
         v.hit = true;
         this.state.lives -= 1;
-        this.invuln = 0.8;
-        this.bikeTilt += 0.35 * (bikeX < vx ? -1 : 1);
+        this.state.hitPulse += 1;
+        this.invuln = 0.9;
+        this.bikeTilt += 0.5 * (bikeX < vx ? -1 : 1);
         if (this.state.lives <= 0) this.state.status = "lost";
       }
     }
