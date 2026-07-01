@@ -67,6 +67,8 @@ export function GameScreen({ cityId, onExit }: Props) {
     musicRef.current?.setMuted(next);
   };
 
+  const damagePct = Math.max(0, Math.min(100, ((3 - ui.lives) / 3) * 100));
+
   // Toggle a shake class for one animation cycle when a hit happens
   const [shaking, setShaking] = useState(false);
   useEffect(() => {
