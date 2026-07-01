@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { BikeGame } from "@/game/BikeGame";
+import { BollywoodMusic } from "@/game/BollywoodMusic";
 import { getCity, type CityId } from "@/game/cities";
-import { ChevronLeft, ChevronRight, Heart, Timer, Gauge, RotateCcw, Home } from "lucide-react";
+import { ChevronLeft, ChevronRight, Heart, Timer, Gauge, RotateCcw, Home, Volume2, VolumeX } from "lucide-react";
 
 interface Props {
   cityId: CityId;
@@ -14,13 +15,18 @@ interface UIState {
   status: "playing" | "won" | "lost";
   speed: number;
   lane: number;
+  hitPulse: number;
 }
 
 export function GameScreen({ cityId, onExit }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<BikeGame | null>(null);
-  const [ui, setUi] = useState<UIState>({ lives: 3, timeLeft: 25, status: "playing", speed: 0, lane: 0 });
+  const musicRef = useRef<BollywoodMusic | null>(null);
+  const lastPulseRef = useRef(0);
+  const [ui, setUi] = useState<UIState>({ lives: 3, timeLeft: 30, status: "playing", speed: 0, lane: 0, hitPulse: 0 });
   const [runKey, setRunKey] = useState(0);
+  const [muted, setMuted] = useState(false);
+  const [flash, setFlash] = useState(0); // 0 (no) or timestamp to trigger CSS animation
 
   const city = getCity(cityId);
 
@@ -28,21 +34,95 @@ export function GameScreen({ cityId, onExit }: Props) {
     if (!containerRef.current) return;
     const g = new BikeGame(containerRef.current, city, setUi);
     gameRef.current = g;
-    return () => g.destroy();
-  }, [cityId, runKey, city]);
+
+    // Music
+    const m = new BollywoodMusic();
+    musicRef.current = m;
+    m.start().catch(() => {});
+    m.setMuted(muted);
+
+    return () => {
+      g.destroy();
+      m.stop();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cityId, runKey]);
+
+  // Trigger damage flash whenever hitPulse increments
+  useEffect(() => {
+    if (ui.hitPulse !== lastPulseRef.current) {
+      lastPulseRef.current = ui.hitPulse;
+      if (ui.hitPulse > 0) setFlash(Date.now());
+    }
+  }, [ui.hitPulse]);
+
+  // Pause music on win/lose
+  useEffect(() => {
+    if (ui.status !== "playing") musicRef.current?.setMuted(true);
+  }, [ui.status]);
+
+  const toggleMute = () => {
+    const next = !muted;
+    setMuted(next);
+    musicRef.current?.setMuted(next);
+  };
+
+  const damagePct = Math.max(0, Math.min(100, ((3 - ui.lives) / 3) * 100));
 
   return (
-    <div className="fixed inset-0 bg-black select-none">
-      <div ref={containerRef} className="absolute inset-0" />
+    <div className={`fixed inset-0 bg-black select-none ${flash ? "" : ""}`}>
+      <div
+        ref={containerRef}
+        className="absolute inset-0"
+        style={{
+          animation: flash ? "screen-shake 0.45s ease-out" : undefined,
+        }}
+        key={flash}
+      />
+
+      {/* Damage red vignette flash */}
+      {flash > 0 && (
+        <div
+          key={`flash-${flash}`}
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background:
+              "radial-gradient(ellipse at center, transparent 30%, rgba(220,20,20,0.55) 90%)",
+            animation: "damage-flash 0.6s ease-out forwards",
+          }}
+          onAnimationEnd={() => setFlash(0)}
+        />
+      )}
+
+      {/* Persistent damage vignette based on lives lost */}
+      {damagePct > 0 && ui.status === "playing" && (
+        <div
+          className="absolute inset-0 pointer-events-none transition-opacity"
+          style={{
+            background:
+              "radial-gradient(ellipse at center, transparent 45%, rgba(180,20,20,0.35) 95%)",
+            opacity: damagePct / 100,
+          }}
+        />
+      )}
 
       {/* Top HUD */}
       <div className="absolute top-0 inset-x-0 p-4 flex items-center justify-between pointer-events-none">
-        <button
-          onClick={onExit}
-          className="pointer-events-auto rounded-lg bg-black/55 backdrop-blur px-3 py-2 text-sm flex items-center gap-2 border border-white/10 hover:bg-black/70"
-        >
-          <Home className="w-4 h-4" /> Exit
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={onExit}
+            className="pointer-events-auto rounded-lg bg-black/55 backdrop-blur px-3 py-2 text-sm flex items-center gap-2 border border-white/10 hover:bg-black/70"
+          >
+            <Home className="w-4 h-4" /> Exit
+          </button>
+          <button
+            onClick={toggleMute}
+            className="pointer-events-auto rounded-lg bg-black/55 backdrop-blur px-3 py-2 text-sm flex items-center gap-2 border border-white/10 hover:bg-black/70"
+            aria-label={muted ? "Unmute music" : "Mute music"}
+          >
+            {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+          </button>
+        </div>
 
         <div className="flex items-center gap-3">
           <div className="rounded-lg bg-black/55 backdrop-blur px-3 py-2 border border-white/10 flex items-center gap-2">
@@ -53,7 +133,7 @@ export function GameScreen({ cityId, onExit }: Props) {
             {Array.from({ length: 3 }).map((_, i) => (
               <Heart
                 key={i}
-                className={`w-5 h-5 ${i < ui.lives ? "fill-accent text-accent" : "text-white/20"}`}
+                className={`w-5 h-5 transition-transform ${i < ui.lives ? "fill-accent text-accent" : "text-white/20 scale-90"}`}
               />
             ))}
           </div>
@@ -66,8 +146,21 @@ export function GameScreen({ cityId, onExit }: Props) {
         </div>
       </div>
 
+      {/* Damage bar */}
+      <div className="absolute top-16 inset-x-0 flex justify-center pointer-events-none">
+        <div className="w-56 h-1.5 rounded-full bg-white/15 overflow-hidden border border-white/10">
+          <div
+            className="h-full transition-all"
+            style={{
+              width: `${damagePct}%`,
+              background: `linear-gradient(90deg, hsl(45 90% 55%), hsl(0 85% 55%))`,
+            }}
+          />
+        </div>
+      </div>
+
       {/* City label */}
-      <div className="absolute top-20 inset-x-0 text-center pointer-events-none">
+      <div className="absolute top-24 inset-x-0 text-center pointer-events-none">
         <p className="text-xs uppercase tracking-[0.3em] text-white/60">Riding through</p>
         <p className="text-lg font-semibold text-white/90 text-glow">{city.name}</p>
       </div>
@@ -117,8 +210,8 @@ export function GameScreen({ cityId, onExit }: Props) {
             </h2>
             <p className="text-muted-foreground mb-6">
               {ui.status === "won"
-                ? "You made it 25 seconds through traffic."
-                : `You held on for ${(25 - ui.timeLeft).toFixed(1)}s.`}
+                ? "You made it 30 seconds through traffic."
+                : `You held on for ${(30 - ui.timeLeft).toFixed(1)}s.`}
             </p>
             <div className="flex gap-3 justify-center">
               <button
