@@ -67,17 +67,21 @@ export function GameScreen({ cityId, onExit }: Props) {
     musicRef.current?.setMuted(next);
   };
 
-  const damagePct = Math.max(0, Math.min(100, ((3 - ui.lives) / 3) * 100));
+  // Toggle a shake class for one animation cycle when a hit happens
+  const [shaking, setShaking] = useState(false);
+  useEffect(() => {
+    if (!flash) return;
+    setShaking(false);
+    const raf = requestAnimationFrame(() => setShaking(true));
+    const t = setTimeout(() => setShaking(false), 480);
+    return () => { cancelAnimationFrame(raf); clearTimeout(t); };
+  }, [flash]);
 
   return (
-    <div className={`fixed inset-0 bg-black select-none ${flash ? "" : ""}`}>
+    <div className="fixed inset-0 bg-black select-none overflow-hidden">
       <div
         ref={containerRef}
-        className="absolute inset-0"
-        style={{
-          animation: flash ? "screen-shake 0.45s ease-out" : undefined,
-        }}
-        key={flash}
+        className={`absolute inset-0 ${shaking ? "animate-[screen-shake_0.45s_ease-out]" : ""}`}
       />
 
       {/* Damage red vignette flash */}
